@@ -28,7 +28,15 @@ function loadDate(){if(!$("#dailyDate").value)return;$("#weightInput").value=rec
 function latestWeight(){return Object.entries(daily).filter(([,r])=>Number(r.weight)).sort(([a],[b])=>b.localeCompare(a))[0]||null;}
 function offsetDate(date,days){const d=new Date(`${date}T00:00:00`);d.setDate(d.getDate()+days);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;}
 function weightOn(date){const w=Number(daily[date]?.weight);return w?`${w.toFixed(1)}kg`:"--";}
-function dashboard(){renderWeightTrend();const g=targetWeight,latest=latestWeight(),w=latest?Number(latest[1].weight):null,selectedDate=$("#dailyDate").value,achieved=Boolean(w&&w<=g);$("#goalLabel").textContent="10月末の空腹時体重";$("#goalValue").textContent=`${g.toFixed(1)} kg`;$("#previousWeight").textContent=weightOn(offsetDate(selectedDate,-1));$("#twoDaysAgoWeight").textContent=weightOn(offsetDate(selectedDate,-2));$("#weightRemaining").textContent=w?(achieved?"達成！":`${(w-g).toFixed(1)}kg`):"--";$("#weightDays").textContent=`${Object.values(daily).filter(r=>Number(r.weight)).length}日`;$("#goalMessage").textContent=w?(achieved?"目標達成！ ご褒美は〇〇…":`あと ${(w-g).toFixed(1)}kg で10月末の目標`):"体重を記録すると進捗が表示されます";$("#goalProgress").style.width=w?`${Math.max(4,Math.min(100,((66-w)/(66-targetWeight))*100))}%`:"0%";$("#rewardCard").classList.toggle("achieved",achieved);}
+function dashboard(){
+  renderWeightTrend();
+  const latest=latestWeight(),weight=latest?Number(latest[1].weight):null;
+  const selectedDate=$("#dailyDate").value;
+  $("#previousWeight").textContent=weightOn(offsetDate(selectedDate,-1));
+  $("#twoDaysAgoWeight").textContent=weightOn(offsetDate(selectedDate,-2));
+  $("#weightRemaining").textContent=weight?(weight<=targetWeight?"達成！":`${(weight-targetWeight).toFixed(1)}kg`):"--";
+  $("#weightDays").textContent=`${Object.values(daily).filter(r=>Number(r.weight)).length}日`;
+}
 function renderWeightTrend(){
   let panel=document.querySelector('#weightTrend');
   if(!panel){panel=document.createElement('details');panel.id='weightTrend';panel.className='panel weight-trend';panel.innerHTML='<summary>日ごとの体重推移を見る</summary><div class="weight-chart"></div><details><summary>日付別の体重を見る</summary><div class="weight-table"></div></details>';document.querySelector('.weight-zone').append(panel);}
