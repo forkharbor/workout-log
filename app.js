@@ -73,4 +73,16 @@ $("#clearForm").addEventListener("click",resetWorkout);
 $("#historyList").addEventListener("click",e=>{const item=e.target.closest(".workout-item");if(!item)return;const w=workouts.find(x=>x.id===item.dataset.id);if(e.target.closest(".edit-button")&&w)editWorkout(w);if(e.target.closest(".delete-button")){workouts=workouts.filter(x=>x.id!==item.dataset.id);saveWorkouts();renderHistory();renderPicker();}});
 document.querySelectorAll(".filter-button").forEach(b=>b.addEventListener("click",()=>{activeFilter=b.dataset.filter;document.querySelectorAll(".filter-button").forEach(x=>x.classList.toggle("active",x===b));renderHistory();}));
 function startSync(){if(typeof firebase==="undefined")return;if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);docRef=firebase.firestore().collection("data").doc("workout-log");docRef.onSnapshot(s=>{if(!s.exists){firestoreReady=true;docRef.set({lifeWorkouts:workouts,lifeDailyRecords:daily},{merge:true});return;}const data=s.data(),needsInitialLifeData=!Object.hasOwn(data,"lifeWorkouts")||!Object.hasOwn(data,"lifeDailyRecords");workouts=normalizeWorkouts(data.lifeWorkouts||[]).filter(w=>w.date>=startDate);daily=data.lifeDailyRecords&&typeof data.lifeDailyRecords==="object"?data.lifeDailyRecords:daily;localStorage.setItem(workoutStorageKey,JSON.stringify(workouts));localStorage.setItem(dailyStorageKey,JSON.stringify(daily));firestoreReady=true;if(needsInitialLifeData)docRef.set({lifeWorkouts:workouts,lifeDailyRecords:daily},{merge:true});loadDate();loadMealDate();renderHistory();renderPicker();renderMealHistory();},e=>console.error("共有データの同期に失敗しました。",e));}
-["dailyDate","mealDate","workoutDate"].forEach(id=>{const input=$("#"+id);input.value=today()<startDate?startDate:today();input.min=startDate;});$("#todayLabel").textContent="2026年9月1日スタート";loadDate();loadMealDate();resetWorkout();renderHistory();renderMealHistory();startSync();
+["dailyDate","mealDate","workoutDate"].forEach(id=>{
+  const input=$("#"+id);
+  input.value=today()<startDate?startDate:today();
+  input.min=startDate;
+  input.addEventListener("click",()=>{
+    try {
+      input.showPicker?.();
+    } catch {
+      // ブラウザが呼び出しを制限している場合は標準の操作に任せる。
+    }
+  });
+});
+$("#todayLabel").textContent="2026年9月1日スタート";loadDate();loadMealDate();resetWorkout();renderHistory();renderMealHistory();startSync();
