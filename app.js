@@ -9,7 +9,8 @@ const fmt = new Intl.DateTimeFormat("ja-JP",{year:"numeric",month:"long",day:"nu
 const shortFmt = new Intl.DateTimeFormat("ja-JP",{month:"short",day:"numeric",weekday:"short"});
 let docRef=null, firestoreReady=false, editingId=null, activeFilter="all", selectedItems=[];
 let workouts=loadWorkouts(), daily=loadDaily();
-function today(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;}
+function dateValue(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;}
+function today(){return dateValue(new Date());}
 function normalizeEquipmentName(value){return String(value)==="傾斜ウォーキング（Mリーグ）"?"傾斜ウォーキング":String(value);}
 function normalizeItems(w){if(Array.isArray(w.items))return w.items.filter(i=>i?.equipment).map(i=>({area:i.area||"その他",equipment:normalizeEquipmentName(i.equipment)}));const e=w.equipment||w.exercise;return e?[{area:w.area||"その他",equipment:normalizeEquipmentName(e)}]:[];}
 function normalizeWorkouts(v){return (Array.isArray(v)?v:[]).map(w=>({...w,id:w.id==null?crypto.randomUUID():String(w.id),items:normalizeItems(w),note:w.note||"",createdAt:w.createdAt||`${w.date}T00:00:00.000Z`})).sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt.localeCompare(a.createdAt));}
@@ -23,7 +24,7 @@ function updateRecord(date,patch){daily[date]={...record(date),...patch,updatedA
 function loadMealDate(){if(!$("#mealDate").value)return;const r=record($("#mealDate").value),date=new Date(`${$("#mealDate").value}T00:00:00`);$("#mealDateLabel").textContent=`${fmt.format(date)}の食事`;$("#mealNote").value=r.mealNote||"";$("#mealForm button[type=submit]").textContent=(r.mealNote||Object.keys(r.habits||{}).length)?"食事の変更を保存":"この日の食事を保存";}
 function loadDate(){if(!$("#dailyDate").value)return;$("#weightInput").value=record($("#dailyDate").value).weight||"";dashboard();}
 function latestWeight(){return Object.entries(daily).filter(([,r])=>Number(r.weight)).sort(([a],[b])=>b.localeCompare(a))[0]||null;}
-function offsetDate(date,days){const d=new Date(`${date}T00:00:00`);d.setDate(d.getDate()+days);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;}
+function offsetDate(date,days){const d=new Date(`${date}T00:00:00`);d.setDate(d.getDate()+days);return dateValue(d);}
 function weightOn(date){const w=Number(daily[date]?.weight);return w?`${w.toFixed(1)}kg`:"--";}
 function dashboard(){
   renderWeightTrend();
@@ -67,11 +68,19 @@ function setWorkoutItems(items){
 function startWeek(){const d=new Date(),diff=d.getDay()===0?-6:1-d.getDay();d.setDate(d.getDate()+diff);d.setHours(0,0,0,0);return d;}
 function renderHistory(){const start=startWeek(),list=activeFilter==="week"?workouts.filter(w=>new Date(`${w.date}T00:00:00`)>=start):workouts;$("#historyList").innerHTML="";if(!list.length){$("#historyList").innerHTML='<div class="empty-state">運動記録はまだありません。</div>';return;}list.forEach(w=>{const n=$("#workoutItemTemplate").content.firstElementChild.cloneNode(true);n.dataset.id=w.id;n.querySelector("time").textContent=w.date;n.querySelector("time").dateTime=w.date;w.items.forEach(i=>{const c=document.createElement("span");c.textContent=i.equipment;n.querySelector(".workout-stats").append(c);});if(w.note)n.querySelector(".workout-note").textContent=w.note;else n.querySelector(".workout-note").remove();$("#historyList").append(n);});}
 function resetWorkout(){editingId=null;setWorkoutItems([]);$("#noteInput").value="";$("#formTitle").textContent="運動を選択";$("#submitButton").textContent="運動を保存";}
-function editWorkout(w){editingId=w.id;$("#workoutDate").value=w.date;setWorkoutItems(w.items);$("#noteInput").value=w.note;$("#formTitle").textContent=`${shortFmt.format(new Date(`${w.date}T00:00:00`))}の運動を編集`;$("#submitButton").textContent="変更を保存";$("#workoutForm").scrollIntoView({behavior:"smooth"});$("#noteInput").focus({preventScroll:true});}
+function updateWorkoutTitle(){
+  const value = $("#workoutDate").value;
+  if (editingId !== null && value) {
+    const date = new Date(value + "T00:00:00");
+    $("#formTitle").textContent = `${shortFmt.format(date)}の運動を編集`;
+  }
+}
+function editWorkout(w){editingId=w.id;$("#workoutDate").value=w.date;setWorkoutItems(w.items);$("#noteInput").value=w.note;updateWorkoutTitle();$("#submitButton").textContent="変更を保存";$("#workoutForm").scrollIntoView({behavior:"smooth"});$("#noteInput").focus({preventScroll:true});}
 $("#mealForm").addEventListener("submit",e=>{e.preventDefault();updateRecord($("#mealDate").value,{mealNote:$("#mealNote").value.trim()});});
 $("#weightForm").addEventListener("submit",e=>{e.preventDefault();updateRecord($("#dailyDate").value,{weight:Number($("#weightInput").value)});});
 $("#dailyDate").addEventListener("change",loadDate);
 $("#mealDate").addEventListener("change",loadMealDate);
+$("#workoutDate").addEventListener("change",updateWorkoutTitle);
 $("#mealHistoryList").addEventListener("click",e=>{const button=e.target.closest("button[data-date]");if(!button)return;$("#mealDate").value=button.dataset.date;loadMealDate();$("#mealForm").scrollIntoView({behavior:"smooth"});$("#mealNote").focus({preventScroll:true});});
 workoutChoices.forEach(button=>{
   button.addEventListener("click",()=>{
@@ -105,12 +114,5 @@ function startSync(){if(typeof firebase==="undefined")return;if(!firebase.apps.l
   const input=$("#"+id);
   input.value=today()<startDate?startDate:today();
   input.min=startDate;
-  input.addEventListener("click",()=>{
-    try {
-      input.showPicker?.();
-    } catch {
-      // ブラウザが呼び出しを制限している場合は標準の操作に任せる。
-    }
-  });
 });
 $("#todayLabel").textContent="2026年9月1日スタート";loadDate();loadMealDate();resetWorkout();renderHistory();renderMealHistory();startSync();
